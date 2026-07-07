@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Typical Sequence Visualizer — ECE 420</title>
+<style>
+  :root{
+    --bg:#0f1216;
+    --panel:#171b21;
+    --panel2:#1d2229;
+    --border:#2a3038;
+    --text:#e8eaed;
+    --muted:#9aa4af;
+    --accent:#cc0000;
+    --accent2:#ff4d4d;
+    --good:#2fb872;
+    --warn:#e8a33d;
+    --water:#3aa0ff;
+    --water-dark:#1c6fbf;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:linear-gradient(180deg,#0b0d10,#12151a 400px);
+    color:var(--text);
+    font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;
+  }
+  header{
+    padding:18px 28px 14px;
+    border-bottom:1px solid var(--border);
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  .header-main{display:flex; flex-direction:column; gap:4px;}
+  header h1{font-size:20px; margin:0; letter-spacing:.2px;}
+  header .accent{color:var(--accent2);}
+  header .sub{color:var(--muted); font-size:13px;}
+  .info-links{display:flex; gap:8px; flex-shrink:0; margin-top:2px;}
+  .info-btn{background:var(--panel2); color:var(--text); border:1px solid var(--border);
+    border-radius:6px; padding:7px 14px; font-size:12.5px; cursor:pointer; font-weight:600;}
+  .info-btn:hover{background:#262c35;}
+  .info-btn.active{border-color:var(--accent); color:var(--accent2); background:#2a1418;}
+  .info-panel{max-height:0; overflow:hidden; background:var(--panel2); border-bottom:1px solid var(--border); transition:max-height .22s ease;}
+  .info-panel.open{max-height:70vh; overflow-y:auto;}
+  .info-content{display:none; padding:16px 28px; font-size:13px; line-height:1.7;}
+  .info-content.show{display:block;}
+  .info-content p{margin:0 0 10px;}
+  .info-content b{color:var(--accent2);}
+  .app{
+    display:grid;
+    grid-template-columns:300px 1fr;
+    gap:18px;
+    padding:18px 22px 40px;
+    align-items:start;
+  }
+  @media (max-width:980px){ .app{grid-template-columns:1fr;} }
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:16px 16px 18px;
+  }
+  .panel h2{
+    font-size:13px; text-transform:uppercase; letter-spacing:.08em;
+    color:var(--muted); margin:0 0 12px; display:flex; align-items:center; gap:8px;
+  }
+  .field{margin-bottom:16px;}
+  .field label{display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px; color:var(--text);}
+  .field label span.val{color:var(--accent2); font-weight:600;}
+  input[type=range]{width:100%; accent-color:var(--accent);}
+  select, input[type=number]{
+    width:100%; background:var(--panel2); color:var(--text);
+    border:1px solid var(--border); border-radius:6px; padding:7px 8px; font-size:13px;
+  }
+  button.primary{
+    width:100%; background:linear-gradient(180deg,#e13333,var(--accent)); color:#fff;
+    border:none; border-radius:8px; padding:10px 12px; font-size:13.5px; font-weight:600;
+    cursor:pointer; letter-spacing:.02em;
+  }
+  button.primary:hover{filter:brightness(1.08);}
+  button.primary:active{transform:translateY(1px);}
+  .legend{font-size:11.5px; color:var(--muted); line-height:1.6; margin-top:4px;}
+  .legend .swatch{display:inline-block;width:22px;height:8px;border-radius:2px;vertical-align:middle;margin-right:6px;}
+  .divider{height:1px;background:var(--border);margin:14px 0;}
+  .main-col{display:flex; flex-direction:column; gap:18px;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:18px;}
+  @media (max-width:760px){ .grid2{grid-template-columns:1fr;} }
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px;}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px 14px;}
+  .card .label{font-size:11px; text-transform:uppercase; color:var(--muted); letter-spacing:.06em;}
+  .card .value{font-size:22px; font-weight:700; margin-top:4px;}
+  .card .value.small{font-size:16px;}
+  .card.gain .value{color:var(--good);}
+  .card.water .value{color:var(--water);}
+  .card.warn .value{color:var(--warn);}
+  svg{display:block; width:100%; height:auto;}
+  .section-title{font-size:14px; font-weight:600; margin:0 0 4px; color:var(--text); display:flex; align-items:center; justify-content:space-between;}
+  .section-title .hint{font-weight:400; font-size:11.5px; color:var(--muted);}
+  .tip{
+    position:fixed; pointer-events:none; background:#0b0d10; border:1px solid var(--border);
+    color:var(--text); font-size:12px; padding:8px 10px; border-radius:6px; line-height:1.5;
+    box-shadow:0 6px 18px rgba(0,0,0,.5); z-index:50; display:none; white-space:nowrap;
+  }
+  .formula-box{
+    background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+    padding:10px 12px; font-size:12.5px; line-height:1.9; color:var(--text);
+  }
+  .formula-box .ok{color:var(--good); font-weight:600;}
+  footer{text-align:center; color:var(--muted); font-size:11.5px; padding:10px 0 26px;}
+  code{background:#00000055; padding:1px 5px; border-radius:4px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-main">
+    <h1>Typical Sequence <span class="accent">Visualizer</span></h1>
+    <span class="sub">ECE 420 · Wireless Communications · NC State University</span>
+  </div>
+  <div class="info-links">
+    <button class="info-btn" data-target="background">Background ▾</button>
+    <button class="info-btn" data-target="description">Description ▾</button>
+  </div>
+</header>
+
+<div class="info-panel" id="infoPanel">
+  <div class="info-content" id="info-background">
+    <p><b>Background:</b> The Asymptotic Equipartition Property (AEP) is a cornerstone of information theory. For a sequence of n i.i.d. (independent, identically distributed) random symbols, as n grows large, almost all of the probability mass concentrates on a shrinking fraction of "typical" sequences &mdash; those whose empirical rate of surprise, &minus;(1/n)log&#8322;P(x<sup>n</sup>), lands close to the true source entropy H(X) (the entropy of random variable X, in bits &mdash; a measure of the average information content, or "surprise," per symbol). Non-typical sequences may still exist, but collectively they carry almost no probability. This concentration phenomenon is exactly what makes both source coding (compression) and channel coding (error correction) theorems work.</p>
+  </div>
+  <div class="info-content" id="info-description">
+    <p><b>Description of This Web Application:</b> This app lets you tune the sequence length n, the bit probability p (of a Bernoulli(p) source, i.e. a biased coin), and the tolerance &epsilon;, and immediately see which outcomes are &epsilon;-typical (members of the typical set A<sub>&epsilon;</sub><sup>(n)</sup>). It shows the binomial distribution with typical sequences highlighted, a sequence-space map comparing the typical set to the full space, a bar chart of set size versus probability mass, and a convergence plot showing what happens as n grows toward 100 and beyond.</p>
+    <p>For example, with n = 100 bits and p = 0.1, there are 2<sup>100</sup> possible sequences in total &mdash; but only the &epsilon;-typical ones, roughly 2<sup>n&middot;H(X)</sup> &asymp; 2<sup>47</sup> of them (since H(0.1) &asymp; 0.469 bits/symbol), carry essentially all of the probability. Every other sequence, though technically possible, occurs with astronomically small probability. By the end, you should be able to explain why the typical set is exponentially smaller than the full sequence space yet still carries nearly all the probability, and how &epsilon; and n trade off in the AEP bounds.</p>
+  </div>
+</div>
+<script>
+(function(){
+  const panel=document.getElementById('infoPanel');
+  let openTarget=null;
+  document.querySelectorAll('.info-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const target=btn.dataset.target;
+      if(openTarget===target){
+        panel.classList.remove('open');
+        document.getElementById('info-'+target).classList.remove('show');
+        btn.classList.remove('active');
+        openTarget=null;
+      } else {
+        document.querySelectorAll('.info-content').forEach(c=>c.classList.remove('show'));
+        document.querySelectorAll('.info-btn').forEach(b=>b.classList.remove('active'));
+        document.getElementById('info-'+target).classList.add('show');
+        btn.classList.add('active');
+        panel.classList.add('open');
+        openTarget=target;
+      }
+    });
+  });
+})();
+</script>
+
+<div class="app">
+
+  <!-- ===================== CONTROLS ===================== -->
+  <div class="panel controls">
+    <h2>Configuration</h2>
+
+    <div class="field">
+      <label><span>Sequence length n</span> <span class="val" id="nVal">10</span></label>
+      <input type="range" id="nRange" min="2" max="30" step="1" value="10">
+    </div>
+
+    <div class="field">
+      <label><span>Prob. of &lsquo;1&rsquo;, p</span> <span class="val" id="pVal">0.70</span></label>
+      <input type="range" id="pRange" min="1" max="99" step="1" value="70">
+    </div>
+
+    <div class="field">
+      <label><span>Tolerance &epsilon;</span> <span class="val" id="epsVal">0.10</span></label>
+      <input type="range" id="epsRange" min="1" max="50" step="1" value="10">
+    </div>
+
+    <div class="divider"></div>
+    <h2>Legend</h2>
+    <div class="legend">
+      <div><span class="swatch" style="background:var(--water);"></span>&epsilon;-typical sequences (in A<sub>&epsilon;</sub><sup>(n)</sup>)</div>
+      <div><span class="swatch" style="background:#3a4048;"></span>Non-typical sequences</div>
+      <div><span class="swatch" style="background:var(--good);"></span>Total probability mass</div>
+      <div><span class="swatch" style="background:var(--accent2);"></span>Fraction of sequence space</div>
+      <div style="margin-top:6px;">A sequence x<sup>n</sup> is &epsilon;-typical if its empirical rate of surprise is within &epsilon; of H(X). Hover any bar for details.</div>
+    </div>
+  </div>
+
+  <!-- ===================== MAIN VISUALS ===================== -->
+  <div class="main-col">
+
+    <div class="cards" id="summaryCards"></div>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="section-title">Sequence Space Map
+          <span class="hint">2<sup>n</sup> total sequences</span>
+        </div>
+        <svg id="pieSvg" viewBox="0 0 340 260"></svg>
+      </div>
+      <div class="panel">
+        <div class="section-title">Set Size vs. Probability Mass
+          <span class="hint">a small set can carry most of the probability</span>
+        </div>
+        <svg id="massSvg" viewBox="0 0 340 260"></svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="section-title">Binomial Distribution &mdash; Typical vs. Non-Typical
+        <span class="hint">blue = &epsilon;-typical: |&minus;(1/n)log&#8322; P(x<sup>n</sup>) &minus; H(X)| &le; &epsilon;</span>
+      </div>
+      <svg id="binomSvg" viewBox="0 0 760 320"></svg>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="section-title">AEP Convergence as n &rarr; &infin;
+          <span class="hint">prob. mass &rarr; 1, while % of sequences &rarr; 0</span>
+        </div>
+        <svg id="convSvg" viewBox="0 0 400 300"></svg>
+      </div>
+      <div class="panel">
+        <div class="section-title">AEP Key Results</div>
+        <div class="formula-box" id="keyResults"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="tip" id="tooltip"></div>
+
+<footer>Sequences are i.i.d. Bernoulli(p). Typicality uses the true source law: &minus;(1/n)log&#8322;P(x<sup>n</sup>) = &minus;(k/n)log&#8322;p &minus; (1&minus;k/n)log&#8322;(1&minus;p) for a sequence with k ones, compared against H(X) = &minus;p&middot;log&#8322;p &minus; (1&minus;p)&middot;log&#8322;(1&minus;p).</footer>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------------------------------------------------------------------
+   Math helpers
+--------------------------------------------------------------------- */
+const LN2 = Math.log(2);
+const log2 = x => Math.log(x)/LN2;
+
+const MAXN = 220;
+const logFact = new Array(MAXN+1);
+logFact[0]=0;
+for(let i=1;i<=MAXN;i++) logFact[i] = logFact[i-1] + Math.log(i);
+function log2Choose(n,k){
+  return (logFact[n]-logFact[k]-logFact[n-k])/LN2;
+}
+function Hbits(p){
+  if(p<=0||p>=1) return 0;
+  return -p*log2(p) - (1-p)*log2(1-p);
+}
+function hHat(k,n,p){
+  const q = k/n;
+  return -q*log2(p) - (1-q)*log2(1-p);
+}
+
+function fmtBig(x){
+  if(x>=1e9) return (x/1e9).toFixed(2)+'B';
+  if(x>=1e6) return (x/1e6).toFixed(2)+'M';
+  if(x>=1e3) return (x/1e3).toFixed(2)+'K';
+  return Math.round(x).toString();
+}
+function fmtPct(x, d=2){ return (x*100).toFixed(d)+'%'; }
+
+/* Given n,p,eps, compute per-k stats. Returns {k[], logC[], P[], hHat[], typical[]} */
+function computeDistribution(n,p,eps){
+  const H = Hbits(p);
+  const ks = [], PP=[], hh=[], typ=[], countFrac=[];
+  for(let k=0;k<=n;k++){
+    const lc = log2Choose(n,k);
+    const lp2 = k*log2(p) + (n-k)*log2(1-p); // log2 of p^k (1-p)^(n-k)
+    const logP = lc + lp2;
+    const P = Math.pow(2, logP);
+    const hk = hHat(k,n,p);
+    const isTyp = Math.abs(hk-H) <= eps + 1e-12;
+    ks.push(k); PP.push(P); hh.push(hk); typ.push(isTyp);
+    countFrac.push(Math.pow(2, lc-n)); // fraction of all sequences with this k
+  }
+  return {H, ks, P:PP, hHat:hh, typ, countFrac};
+}
+
+/* ---------------------------------------------------------------------
+   State & controls
+--------------------------------------------------------------------- */
+const state = { n:10, p:0.70, eps:0.10 };
+
+const nRange=document.getElementById('nRange'), nVal=document.getElementById('nVal');
+const pRange=document.getElementById('pRange'), pVal=document.getElementById('pVal');
+const epsRange=document.getElementById('epsRange'), epsVal=document.getElementById('epsVal');
+const tooltip=document.getElementById('tooltip');
+
+function showTip(html, evt){
+  tooltip.innerHTML = html;
+  tooltip.style.display='block';
+  const pad=14;
+  tooltip.style.left=(evt.clientX+pad)+'px';
+  tooltip.style.top=(evt.clientY+pad)+'px';
+}
+function hideTip(){ tooltip.style.display='none'; }
+
+nRange.addEventListener('input', ()=>{ state.n=+nRange.value; nVal.textContent=state.n; render(); });
+pRange.addEventListener('input', ()=>{ state.p=(+pRange.value)/100; pVal.textContent=state.p.toFixed(2); render(); });
+epsRange.addEventListener('input', ()=>{ state.eps=(+epsRange.value)/100; epsVal.textContent=state.eps.toFixed(2); render(); });
+
+/* ---------------------------------------------------------------------
+   SVG helpers
+--------------------------------------------------------------------- */
+const svgNS='http://www.w3.org/2000/svg';
+function el(tag, attrs){
+  const e=document.createElementNS(svgNS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+/* ---------------------------------------------------------------------
+   Rendering
+--------------------------------------------------------------------- */
+function renderCards(dist, n, p, eps){
+  const cards=document.getElementById('summaryCards');
+  let typCount=0, probMass=0;
+  for(let i=0;i<dist.ks.length;i++){ if(dist.typ[i]){ typCount += Math.pow(2, log2Choose(n,dist.ks[i])); probMass += dist.P[i]; } }
+  const total = Math.pow(2,n);
+  const items=[
+    {label:'Entropy H(X)', value: dist.H.toFixed(4)+' bits', cls:'gain'},
+    {label:'Typical set |Aε|', value: fmtBig(typCount), cls:'water'},
+    {label:'Total sequences 2ⁿ', value: fmtBig(total), cls:''},
+    {label:'Probability mass', value: fmtPct(probMass), cls:'gain'},
+    {label:'Fraction of sequences', value: fmtPct(typCount/total), cls:'warn'},
+  ];
+  cards.innerHTML='';
+  items.forEach(it=>{
+    const c=document.createElement('div'); c.className='card '+it.cls;
+    c.innerHTML=`<div class="label">${it.label}</div><div class="value ${it.value.length>10?'small':''}">${it.value}</div>`;
+    cards.appendChild(c);
+  });
+  return {typCount, probMass, total};
+}
+
+function renderPie(typFrac){
+  const svg=document.getElementById('pieSvg'); svg.innerHTML='';
+  const cx=110, cy=130, r=90;
+  const circumference = 2*Math.PI*r;
+  const typLen = circumference*typFrac;
+  const bg = el('circle',{cx,cy,r,fill:'none',stroke:'#2a3038','stroke-width':34});
+  svg.appendChild(bg);
+  const arc = el('circle',{cx,cy,r,fill:'none',stroke:'var(--water)','stroke-width':34,
+    'stroke-dasharray':`${typLen} ${circumference-typLen}`, 'stroke-dashoffset': circumference*0.25, 'transform':`rotate(0 ${cx} ${cy})`});
+  svg.appendChild(arc);
+  const label=el('text',{x:cx,y:cy-4,'text-anchor':'middle','font-size':'20','font-weight':'700',fill:'var(--text)'});
+  label.textContent = (typFrac*100).toFixed(2)+'%';
+  svg.appendChild(label);
+  const label2=el('text',{x:cx,y:cy+16,'text-anchor':'middle','font-size':'10.5',fill:'var(--muted)'});
+  label2.textContent='typical';
+  svg.appendChild(label2);
+
+  // legend
+  const items=[{c:'var(--water)',t:'Typical ('+(typFrac*100).toFixed(1)+'%)'},{c:'#3a4048',t:'Non-typical'}];
+  items.forEach((it,i)=>{
+    const y=230, x=40+i*160;
+    svg.appendChild(el('circle',{cx:x,cy:y,r:6,fill:it.c}));
+    const t=el('text',{x:x+14,y:y+4,'font-size':'11.5',fill:'var(--text)'}); t.textContent=it.t;
+    svg.appendChild(t);
+  });
+}
+
+function renderMassBars(fracSeq, probMass){
+  const svg=document.getElementById('massSvg'); svg.innerHTML='';
+  const W=340,Hh=260, padL=110, padR=30, padT=20, barH=46, gap=70;
+  const maxV = Math.max(fracSeq, probMass, 0.05)*1.15;
+  const xScale = v => padL + (W-padL-padR)*Math.min(v,maxV)/maxV;
+
+  const rows = [
+    {label:'% Sequences', v:fracSeq, color:'var(--accent2)'},
+    {label:'Prob Mass', v:probMass, color:'var(--good)'}
+  ];
+  rows.forEach((r,i)=>{
+    const y = padT + i*gap;
+    svg.appendChild(el('text',{x:padL-8,y:y+barH/2+4,'text-anchor':'end','font-size':'11.5',fill:'var(--muted)'})).textContent=r.label;
+    svg.appendChild(el('rect',{x:padL,y,width:xScale(r.v)-padL,height:barH,rx:4,fill:r.color,opacity:0.88}));
+    const txt=el('text',{x:xScale(r.v)+8,y:y+barH/2+4,'font-size':'12.5','font-weight':'700',fill:'var(--text)'});
+    txt.textContent=fmtPct(r.v);
+    svg.appendChild(txt);
+  });
+  // axis
+  svg.appendChild(el('line',{x1:padL,y1:padT-6,x2:padL,y2:padT+2*gap-8,stroke:'#3a4048'}));
+  const capTxt = el('text',{x:W/2+30,y:Hh-10,'text-anchor':'middle','font-size':'11',fill:'var(--muted)'});
+  capTxt.textContent = fmtPct(fracSeq,2)+' of sequences carry '+fmtPct(probMass,2)+' of total probability';
+  svg.appendChild(capTxt);
+}
+
+function renderBinomial(dist, n, p, H, eps){
+  const svg=document.getElementById('binomSvg'); svg.innerHTML='';
+  const W=760,Hh=320, padL=50,padR=20,padT=20,padB=54;
+  const plotW=W-padL-padR, plotH=Hh-padT-padB;
+  const nBars=dist.ks.length;
+  const maxP = Math.max(...dist.P)*1.2 || 1;
+  const bw = plotW/nBars*0.7, gap=plotW/nBars;
+  const yScale = v => padT+plotH*(1-v/maxP);
+
+  // y ticks
+  for(let t=0;t<=4;t++){
+    const val=maxP*t/4, y=yScale(val);
+    svg.appendChild(el('line',{x1:padL-4,y1:y,x2:padL+plotW,y2:y,stroke:'#22262e','stroke-dasharray':'2,3'}));
+    const txt=el('text',{x:padL-8,y:y+3,'text-anchor':'end','font-size':'9.5',fill:'#9aa4af'});
+    txt.textContent=(val*100).toFixed(1)+'%';
+    svg.appendChild(txt);
+  }
+  svg.appendChild(el('line',{x1:padL,y1:padT,x2:padL,y2:padT+plotH,stroke:'#3a4048'}));
+  svg.appendChild(el('line',{x1:padL,y1:padT+plotH,x2:padL+plotW,y2:padT+plotH,stroke:'#3a4048'}));
+
+  for(let i=0;i<nBars;i++){
+    const cx=padL+gap*i+gap/2;
+    const v=dist.P[i];
+    const barTopY=yScale(v);
+    const isTyp=dist.typ[i];
+    svg.appendChild(el('rect',{x:cx-bw/2,y:barTopY,width:bw,height:Math.max(0,padT+plotH-barTopY),
+      fill: isTyp ? 'var(--water)' : '#3a4048', opacity: isTyp?0.95:0.85}));
+
+    const hit=el('rect',{x:cx-gap/2,y:padT,width:gap,height:plotH,fill:'transparent'});
+    hit.addEventListener('mousemove',(evt)=>{
+      showTip(`<b>k = ${dist.ks[i]} ones</b><br>P(k) = ${(v*100).toFixed(3)}%<br>&minus;(1/n)log&#8322;P = ${dist.hHat[i].toFixed(4)} bits<br>|&Delta; from H(X)| = ${Math.abs(dist.hHat[i]-H).toFixed(4)}<br>${isTyp?'<span style="color:var(--water)">&epsilon;-typical</span>':'<span style="color:#9aa4af">not typical</span>'}`, evt);
+    });
+    hit.addEventListener('mouseleave', hideTip);
+    svg.appendChild(hit);
+
+    if(nBars<=32){
+      const lab=el('text',{x:cx,y:padT+plotH+16,'text-anchor':'middle','font-size':'9.5',fill:'#9aa4af'});
+      lab.textContent=dist.ks[i];
+      svg.appendChild(lab);
+    }
+  }
+  const axLabel=el('text',{x:padL+plotW/2,y:Hh-4,'text-anchor':'middle','font-size':'10.5',fill:'#9aa4af'});
+  axLabel.textContent='# of 1s (k) in the sequence';
+  svg.appendChild(axLabel);
+}
+
+const CONV_NS = [5,10,15,20,25,30,40,50,75,100,150,200];
+function renderConvergence(p, eps){
+  const svg=document.getElementById('convSvg'); svg.innerHTML='';
+  const W=400,Hh=300, padL=44,padR=14,padT=18,padB=40;
+  const plotW=W-padL-padR, plotH=Hh-padT-padB;
+  const H = Hbits(p);
+
+  const pts = CONV_NS.map(n=>{
+    let fracSeq=0, probMass=0;
+    for(let k=0;k<=n;k++){
+      const lc=log2Choose(n,k);
+      const logP = lc + k*log2(p) + (n-k)*log2(1-p);
+      const hk = hHat(k,n,p);
+      if(Math.abs(hk-H)<=eps+1e-12){
+        fracSeq += Math.pow(2, lc-n);
+        probMass += Math.pow(2, logP);
+      }
+    }
+    return {n, fracSeq, probMass};
+  });
+
+  const xScale = i => padL + plotW*i/(CONV_NS.length-1);
+  const yScale = v => padT + plotH*(1-Math.min(v,1));
+
+  svg.appendChild(el('line',{x1:padL,y1:padT,x2:padL,y2:padT+plotH,stroke:'#3a4048'}));
+  svg.appendChild(el('line',{x1:padL,y1:padT+plotH,x2:padL+plotW,y2:padT+plotH,stroke:'#3a4048'}));
+  for(let t=0;t<=4;t++){
+    const val=t/4, y=yScale(val);
+    svg.appendChild(el('line',{x1:padL-4,y1:y,x2:padL+plotW,y2:y,stroke:'#22262e','stroke-dasharray':'2,3'}));
+    const txt=el('text',{x:padL-8,y:y+3,'text-anchor':'end','font-size':'9',fill:'#9aa4af'});
+    txt.textContent=(val*100).toFixed(0)+'%';
+    svg.appendChild(txt);
+  }
+
+  function poly(key,color){
+    let d='';
+    pts.forEach((pt,i)=>{ d += (i===0?'M':'L') + xScale(i)+','+yScale(pt[key])+' '; });
+    svg.appendChild(el('path',{d, fill:'none', stroke:color, 'stroke-width':2}));
+    pts.forEach((pt,i)=>{
+      const c=el('circle',{cx:xScale(i),cy:yScale(pt[key]),r:3,fill:color});
+      c.addEventListener('mousemove',(evt)=>{
+        showTip(`<b>n = ${pt.n}</b><br>Prob mass = ${(pt.probMass*100).toFixed(2)}%<br>% sequences = ${(pt.fracSeq*100).toFixed(3)}%`, evt);
+      });
+      c.addEventListener('mouseleave', hideTip);
+      svg.appendChild(c);
+    });
+  }
+  poly('probMass','var(--good)');
+  poly('fracSeq','var(--accent2)');
+
+  CONV_NS.forEach((n,i)=>{
+    if(i%2===0 || CONV_NS.length<=8){
+      const lab=el('text',{x:xScale(i),y:padT+plotH+14,'text-anchor':'middle','font-size':'9',fill:'#9aa4af'});
+      lab.textContent=n;
+      svg.appendChild(lab);
+    }
+  });
+  const axLabel=el('text',{x:padL+plotW/2,y:Hh-2,'text-anchor':'middle','font-size':'9.5',fill:'#9aa4af'});
+  axLabel.textContent='sequence length n';
+  svg.appendChild(axLabel);
+
+  // legend
+  svg.appendChild(el('circle',{cx:padL+8,cy:padT+6,r:4,fill:'var(--good)'}));
+  const t1=el('text',{x:padL+16,y:padT+10,'font-size':'10',fill:'var(--text)'}); t1.textContent='Prob Mass'; svg.appendChild(t1);
+  svg.appendChild(el('circle',{cx:padL+90,cy:padT+6,r:4,fill:'var(--accent2)'}));
+  const t2=el('text',{x:padL+98,y:padT+10,'font-size':'10',fill:'var(--text)'}); t2.textContent='% Sequences'; svg.appendChild(t2);
+}
+
+function renderKeyResults(n,p,eps,H,typCount,total){
+  const box=document.getElementById('keyResults');
+  box.innerHTML = `
+    x<sup>n</sup> &isin; A<sub>&epsilon;</sub><sup>(n)</sup> if |&minus;(1/n)log&#8322;P(x<sup>n</sup>) &minus; H(X)| &le; &epsilon;<br>
+    &bull; P(A<sub>&epsilon;</sub><sup>(n)</sup>) &rarr; 1 as n &rarr; &infin;<br>
+    &bull; |A<sub>&epsilon;</sub><sup>(n)</sup>| &le; 2<sup>n(H+&epsilon;)</sup> = ${fmtBig(Math.pow(2,n*(H+eps)))}<br>
+    &bull; |A<sub>&epsilon;</sub><sup>(n)</sup>| &ge; (1&minus;&delta;)&middot;2<sup>n(H&minus;&epsilon;)</sup> &asymp; ${fmtBig(Math.pow(2,Math.max(0,n*(H-eps))))}<br>
+    <span class="ok">H(p=${p.toFixed(2)}) = ${H.toFixed(4)} bits</span><br>
+    <span class="ok">|A&epsilon;| (measured) = ${fmtBig(typCount)} of ${fmtBig(total)}</span>
+  `;
+}
+
+function render(){
+  const {n,p,eps} = state;
+  const dist = computeDistribution(n,p,eps);
+  const {typCount, probMass, total} = renderCards(dist,n,p,eps);
+  renderPie(typCount/total);
+  renderMassBars(typCount/total, probMass);
+  renderBinomial(dist,n,p,dist.H,eps);
+  renderConvergence(p,eps);
+  renderKeyResults(n,p,eps,dist.H,typCount,total);
+}
+
+render();
+
+})();
+</script>
+</body>
+</html>
